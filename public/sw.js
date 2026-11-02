@@ -1,6 +1,6 @@
 // Rx Cloud Service Worker
 // Bump this tag on every release so clients drop stale cached assets.
-// Current application version: 1.5.2
+// Current application version: 1.5.3
 // const CACHE_NAME = 'rx-cloude-v6';
 // const CACHE_NAME = 'rx-cloude-v7';
 // const CACHE_NAME = 'rx-cloude-v8';
@@ -18,7 +18,8 @@
 // const CACHE_NAME = 'rx-cloude-v20';
 // const CACHE_NAME = 'rx-cloude-v21';
 // const CACHE_NAME = 'rx-cloude-v22';
-const CACHE_NAME = 'rx-cloude-v23';
+// const CACHE_NAME = 'rx-cloude-v23';
+const CACHE_NAME = 'rx-cloude-v24';
 const STATIC_ASSETS = [
   '/',
   '/index.html',

@@ -5,6 +5,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [1.5.3] - 2026-11-02
+
+### Fixed
+- **Select All now selects folders too**, not only files. The button turns into Deselect All when everything is selected.
+- **Select All and the selection bar sit at the top**, above the Folders section, instead of further down above the Files.
+
+### Added
+- **Detailed upload progress** for bulk uploads: total, uploaded, remaining and failed counts; size sent; live speed; elapsed time and time left; the file being sent; and a list showing every file's state (waiting, % sent, done, failed). The summary stays on screen when the upload ends.
+
+### Changed
+- The upload progress bar follows the real percentage (its animation used to lag behind).
+
 ## [1.5.2] - 2026-10-15
 
 ### Fixed
@@ -195,7 +207,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 Packaging and launcher hotfixes (embedded web UI, HTTP by default, dual-stack binding, friendlier startup errors, encoding fixes). See [docs/HISTORY-1.1.x.md](docs/HISTORY-1.1.x.md) for the detailed notes.
 
-[Unreleased]: https://github.com/itrabbi24/rx_cloud_ftp/compare/v1.5.2...HEAD
+[Unreleased]: https://github.com/itrabbi24/rx_cloud_ftp/compare/v1.5.3...HEAD
+[1.5.3]: https://github.com/itrabbi24/rx_cloud_ftp/compare/v1.5.2...v1.5.3
 [1.5.2]: https://github.com/itrabbi24/rx_cloud_ftp/compare/v1.5.1...v1.5.2
 [1.5.1]: https://github.com/itrabbi24/rx_cloud_ftp/compare/v1.5.0...v1.5.1
 [1.5.0]: https://github.com/itrabbi24/rx_cloud_ftp/compare/v1.4.1...v1.5.0

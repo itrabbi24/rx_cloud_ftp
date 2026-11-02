@@ -783,12 +783,18 @@ function matchCategory(fileName, category) {
 
 let selectedFiles = new Set();
 
+// Everything Select All should pick: the folders and files currently shown.
+function visibleSelectableItems() {
+    return filesList.filter(f => f.name.toLowerCase().includes(searchQuery) && (f.isDirectory || matchCategory(f.name, selectedCategory)));
+}
+
 function updateBulkActionBar() {
     const bar = document.getElementById('bulk-action-bar');
     const countEl = document.getElementById('bulk-selected-count');
     const thSelectAll = document.getElementById('th-select-all');
 
-    const visibleFiles = filesList.filter(f => !f.isDirectory && f.name.toLowerCase().includes(searchQuery) && matchCategory(f.name, selectedCategory));
+    // const visibleFiles = filesList.filter(f => !f.isDirectory && f.name.toLowerCase().includes(searchQuery) && matchCategory(f.name, selectedCategory)); // files only: folders could not be selected with Select All
+    const visibleFiles = visibleSelectableItems();
 
     if (selectedFiles.size > 0) {
         if (bar) bar.classList.remove('hidden');
@@ -797,8 +803,15 @@ function updateBulkActionBar() {
         if (bar) bar.classList.add('hidden');
     }
 
+    const allSelected = visibleFiles.length > 0 && visibleFiles.every(f => selectedFiles.has(f.name));
     if (thSelectAll) {
-        thSelectAll.checked = visibleFiles.length > 0 && visibleFiles.every(f => selectedFiles.has(f.name));
+        thSelectAll.checked = allSelected;
+    }
+    const selBtn = document.getElementById('btn-select-all');
+    if (selBtn) {
+        selBtn.innerHTML = `<i data-lucide="${allSelected ? 'x-square' : 'check-square'}" class="w-3.5 h-3.5"></i> ${allSelected ? 'Deselect All' : 'Select All'}`;
+        selBtn.classList.toggle('hidden', visibleFiles.length === 0);
+        if (window.lucide) lucide.createIcons();
     }
 }
 
@@ -814,8 +827,10 @@ function toggleFileSelection(fileName, event) {
 }
 
 function selectAllVisibleFiles() {
-    const visibleFiles = filesList.filter(f => !f.isDirectory && f.name.toLowerCase().includes(searchQuery) && matchCategory(f.name, selectedCategory));
-    if (selectedFiles.size === visibleFiles.length && visibleFiles.length > 0) {
+    // const visibleFiles = filesList.filter(f => !f.isDirectory && f.name.toLowerCase().includes(searchQuery) && matchCategory(f.name, selectedCategory)); // files only: folders could not be selected with Select All
+    const visibleFiles = visibleSelectableItems();
+    // if (selectedFiles.size === visibleFiles.length && visibleFiles.length > 0) {
+    if (visibleFiles.length > 0 && visibleFiles.every(f => selectedFiles.has(f.name))) {
         selectedFiles.clear();
     } else {
         visibleFiles.forEach(f => selectedFiles.add(f.name));
@@ -825,7 +840,8 @@ function selectAllVisibleFiles() {
 }
 
 function toggleSelectAllTable(checked) {
-    const visibleFiles = filesList.filter(f => !f.isDirectory && f.name.toLowerCase().includes(searchQuery) && matchCategory(f.name, selectedCategory));
+    // const visibleFiles = filesList.filter(f => !f.isDirectory && f.name.toLowerCase().includes(searchQuery) && matchCategory(f.name, selectedCategory)); // files only: folders could not be selected with Select All
+    const visibleFiles = visibleSelectableItems();
     if (checked) {
         visibleFiles.forEach(f => selectedFiles.add(f.name));
     } else {
