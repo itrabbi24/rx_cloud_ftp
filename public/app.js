@@ -354,11 +354,35 @@ const FILES_PAGE_SIZE = 120;
 let filesRenderLimit = FILES_PAGE_SIZE;
 let foldersRenderLimit = FILES_PAGE_SIZE;
 
+// Infinite scroll animation: the cards of a newly loaded page fade/slide in.
+// animateFrom.* = index from which cards are "new" (Infinity = no animation).
+const animateFrom = { folders: Infinity, files: Infinity };
+function newItemClass(kind, idx) {
+    if (idx < animateFrom[kind]) return '';
+    return ' rx-new-item';
+}
+function newItemDelay(kind, idx) {
+    if (idx < animateFrom[kind]) return '';
+    return `animation-delay:${Math.min(idx - animateFrom[kind], 20) * 25}ms;`;
+}
+
 function appendShowMore(container, shown, total, onMore, asTableRow) {
     if (shown >= total) return;
+    // Show a spinner for a moment before the next page renders, so loading is visible.
+    const realMore = onMore;
+    onMore = function () {
+        if (this && this.dataset && this.dataset.loading) return;
+        const btn = this;
+        if (btn && btn.dataset) {
+            btn.dataset.loading = '1';
+            btn.innerHTML = `<span class="rx-spinner"></span> Loading…`;
+        }
+        setTimeout(realMore, 280);
+    };
     // const label = `Show more (${total - shown} remaining)`;
     // Infinite scroll clicks this automatically; the button stays as a fallback.
-    const label = `Loading more… (${total - shown} remaining)`;
+    // const label = `Loading more… (${total - shown} remaining)`;
+    const label = `<span class="rx-dots"><i></i><i></i><i></i></span> ${total - shown} more`;
     if (asTableRow) {
         const tr = document.createElement('tr');
         tr.innerHTML = `<td colspan="6" class="py-3 text-center"><button class="show-more-btn px-4 py-2 text-xs font-semibold text-blue-600 bg-blue-50 hover:bg-blue-100 rounded-xl cursor-pointer">${label}</button></td>`;
@@ -826,7 +850,8 @@ function renderFolders() {
         // file-card-wrapper + data-filename: the selection ring follows the checkbox like file cards.
         const folderSelected = selectedFiles.has(folder.name);
         el.setAttribute('data-filename', folder.name);
-        el.className = `file-card-wrapper folder-card folder-dropzone relative bg-white p-4 rounded-2xl border ${colorStyle.border} hover:shadow-md hover:border-blue-400 transition-all flex flex-col justify-between cursor-pointer group ${folderSelected ? 'ring-2 ring-blue-500 bg-blue-50/20' : ''}`;
+        if (newItemClass('folders', idx)) { el.classList.add('rx-new-item'); el.style.cssText += newItemDelay('folders', idx); }
+        el.className = (el.className ? el.className + ' ' : '') + `file-card-wrapper folder-card folder-dropzone relative bg-white p-4 rounded-2xl border ${colorStyle.border} hover:shadow-md hover:border-blue-400 transition-all flex flex-col justify-between cursor-pointer group ${folderSelected ? 'ring-2 ring-blue-500 bg-blue-50/20' : ''}`;
         el.innerHTML = `
             <div class="flex items-start justify-between mb-3" onclick="openFolder(${jsArg(folder.name)})">
                 <div class="flex items-center gap-3 flex-1 min-w-0 pr-2">
@@ -882,8 +907,10 @@ function renderFolders() {
         foldersGrid.appendChild(el);
     });
     appendShowMore(foldersGrid, Math.min(foldersRenderLimit, folders.length), folders.length, () => {
+        animateFrom.folders = foldersRenderLimit;
         foldersRenderLimit += FILES_PAGE_SIZE;
         renderFolders();
+        animateFrom.folders = Infinity;
     });
 
     if (window.lucide) lucide.createIcons();
@@ -1124,6 +1151,7 @@ function renderFiles() {
                 <button onclick="deleteItem(${jsArg(file.name)}, event)" class="text-gray-400 hover:text-red-600 transition-colors cursor-pointer p-1" title="Move to Trash"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
             </td>
         `;
+        if (newItemClass('files', idx)) { tr.classList.add('rx-new-item'); tr.style.cssText += newItemDelay('files', idx); }
         filesTableBody.appendChild(tr);
 
         // Grid Card matching CloudDrive Pro reference
@@ -1216,10 +1244,17 @@ function renderFiles() {
                 </div>
             </div>
         `;
+        if (newItemClass('files', idx)) { card.classList.add('rx-new-item'); card.style.cssText += newItemDelay('files', idx); }
         filesGridView.appendChild(card);
     });
     const shownFiles = Math.min(filesRenderLimit, files.length);
-    const showMoreFiles = () => { filesRenderLimit += FILES_PAGE_SIZE; renderFiles(); };
+    // const showMoreFiles = () => { filesRenderLimit += FILES_PAGE_SIZE; renderFiles(); };
+    const showMoreFiles = () => {
+        animateFrom.files = filesRenderLimit;
+        filesRenderLimit += FILES_PAGE_SIZE;
+        renderFiles();
+        animateFrom.files = Infinity;
+    };
     appendShowMore(filesGridView, shownFiles, files.length, showMoreFiles);
     appendShowMore(filesTableBody, shownFiles, files.length, showMoreFiles, true);
 

@@ -5,6 +5,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [1.6.1] - 2026-12-08
+
+### Added
+- **Infinite scroll animation**: while the next page loads, animated dots and then a spinner show; newly loaded folders and files fade and slide in one after another. Turned off for users who prefer reduced motion.
+
 ## [1.6.0] - 2026-12-08
 
 ### Added
