@@ -13,7 +13,7 @@ namespace RxCloude
     public class MainForm : Form
     {
         // Keep in sync with package.json "version" and the web UI.
-        public const string AppVersion = "1.5.3";
+        public const string AppVersion = "1.6.0";
 
         private TextBox txtFolder;
         private TextBox txtPort;

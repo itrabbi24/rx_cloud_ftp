@@ -5,6 +5,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-12-08
+
+### Added
+- **Sort menu** next to the grid/table switch: name, date modified, date created, size, type, or number of items, ascending or descending. The choice is remembered in the browser.
+- **Folder cards show what is inside**: number of files and sub-folders, and the folder's total size (worked out after the list appears, so big folders don't slow it down).
+- **Hover info on folders** (desktop): name, contents, size, modified and created dates.
+
+### Changed
+- **Infinite scroll**: more folders and files load by themselves as you scroll, for folders as well as files. The old "Show more" button is kept as a fallback.
+
 ## [1.5.3] - 2026-11-02
 
 ### Fixed

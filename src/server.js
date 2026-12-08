@@ -1101,9 +1101,23 @@ function createServerApp() {
           const stats = fs.statSync(full);
           const itemRelPath = path.relative(safe.userRoot, full).replace(/\\/g, '/');
           const meta = userMeta[itemRelPath] || {};
+          // Direct children of a folder (one cheap readdir) for the folder card and hover info.
+          let fileCount, folderCount;
+          if (item.isDirectory()) {
+            fileCount = 0; folderCount = 0;
+            try {
+              for (const c of fs.readdirSync(full, { withFileTypes: true })) {
+                if (c.name.startsWith('.trash') || c.name.startsWith('.vault')) continue;
+                if (c.isDirectory()) folderCount++; else fileCount++;
+              }
+            } catch (e) { fileCount = null; folderCount = null; }
+          }
           return {
             name: item.name,
             isDirectory: item.isDirectory(),
+            fileCount,
+            folderCount,
+            createdAt: stats.birthtime,
             size: item.isDirectory() ? null : stats.size,
             updatedAt: stats.mtime,
             mime: item.isDirectory() ? 'folder' : (mime.lookup(item.name) || 'application/octet-stream'),
@@ -1172,6 +1186,34 @@ function createServerApp() {
   // 1b. Search by name: in the current folder and everything below it
   // (scope=folder) or across the user's whole drive (scope=all). Async walk so
   // a big drive never blocks other requests; capped to keep responses small.
+  // Total size of sub-folders (recursive). Slow on big folders, so the client asks
+  // for it after the list is shown, and results are cached for 2 minutes.
+  const folderSizeCache = new Map();
+  currentApp.post('/api/files/folder-sizes', authenticateToken, async (req, res) => {
+    const cfg = getConfig();
+    const subPath = (req.body && req.body.path) || '';
+    const names = Array.isArray(req.body && req.body.names) ? req.body.names.slice(0, 500) : [];
+    if (isVaultPath(subPath)) return res.status(403).json({ error: 'Vault files require vault authentication' });
+    if (!hasPermission(req.user, 'view', subPath)) return res.status(403).json({ error: 'View permission denied' });
+    const safe = resolveSafePath(cfg.sharedFolder, req.user.folderScope, subPath);
+    if (!safe || !fs.existsSync(safe.targetPath)) return res.status(404).json({ error: 'Directory not found' });
+    const sizes = {};
+    for (const name of names) {
+      if (typeof name !== 'string' || !name || name.includes('/') || name.includes('\\') || name === '..' || name.startsWith('.trash') || name.startsWith('.vault')) continue;
+      const full = path.join(safe.targetPath, name);
+      const cached = folderSizeCache.get(full);
+      if (cached && Date.now() - cached.at < 120000) { sizes[name] = cached.bytes; continue; }
+      try {
+        if (!fs.statSync(full).isDirectory()) continue;
+        const bytes = await getFolderSizeAsync(full);
+        folderSizeCache.set(full, { bytes, at: Date.now() });
+        sizes[name] = bytes;
+      } catch (e) {}
+    }
+    if (folderSizeCache.size > 5000) folderSizeCache.clear();
+    res.json({ sizes });
+  });
+
   currentApp.get('/api/files/search', authenticateToken, async (req, res) => {
     const cfg = getConfig();
     const q = String(req.query.q || '').trim().toLowerCase();

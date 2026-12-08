@@ -398,6 +398,27 @@
                         <i data-lucide="download" class="w-4 h-4 text-blue-600"></i> <span class="hidden xl:inline">Install App</span>
                     </button>
 
+                    <!-- Sort menu (name / date / size / type / items) -->
+                    <div class="relative shrink-0">
+                        <button onclick="toggleDropdown('sort-menu', event)" aria-haspopup="menu" aria-expanded="false" class="action-dropdown-btn px-2.5 py-2 border border-gray-200 hover:border-gray-300 text-gray-700 bg-white hover:bg-gray-50 text-xs font-semibold rounded-xl flex items-center gap-1.5 shadow-xs cursor-pointer" title="Sort">
+                            <i data-lucide="arrow-up-down" class="w-4 h-4"></i> <span id="sort-label" class="hidden lg:inline">Name</span>
+                        </button>
+                        <div id="sort-menu" class="action-dropdown-menu hidden absolute right-0 top-11 w-52 bg-white rounded-xl shadow-xl border border-gray-200 py-1.5 z-50 text-xs text-gray-700">
+                            <div class="px-3 py-1.5 font-semibold text-gray-400 border-b border-gray-100">Sort by</div>
+                            <button data-sort-by="name" onclick="setSort('name')" class="w-full px-3.5 py-2 text-left hover:bg-gray-50 flex items-center gap-2.5 cursor-pointer"><i data-lucide="type" class="w-4 h-4 text-gray-500"></i><span class="flex-1">Name</span><i data-lucide="check" class="sort-tick w-3.5 h-3.5"></i></button>
+                            <button data-sort-by="date" onclick="setSort('date')" class="w-full px-3.5 py-2 text-left hover:bg-gray-50 flex items-center gap-2.5 cursor-pointer"><i data-lucide="calendar-clock" class="w-4 h-4 text-gray-500"></i><span class="flex-1">Date modified</span><i data-lucide="check" class="sort-tick w-3.5 h-3.5"></i></button>
+                            <button data-sort-by="created" onclick="setSort('created')" class="w-full px-3.5 py-2 text-left hover:bg-gray-50 flex items-center gap-2.5 cursor-pointer"><i data-lucide="calendar-plus" class="w-4 h-4 text-gray-500"></i><span class="flex-1">Date created</span><i data-lucide="check" class="sort-tick w-3.5 h-3.5"></i></button>
+                            <button data-sort-by="size" onclick="setSort('size')" class="w-full px-3.5 py-2 text-left hover:bg-gray-50 flex items-center gap-2.5 cursor-pointer"><i data-lucide="hard-drive" class="w-4 h-4 text-gray-500"></i><span class="flex-1">Size</span><i data-lucide="check" class="sort-tick w-3.5 h-3.5"></i></button>
+                            <button data-sort-by="type" onclick="setSort('type')" class="w-full px-3.5 py-2 text-left hover:bg-gray-50 flex items-center gap-2.5 cursor-pointer"><i data-lucide="file-type" class="w-4 h-4 text-gray-500"></i><span class="flex-1">Type</span><i data-lucide="check" class="sort-tick w-3.5 h-3.5"></i></button>
+                            <button data-sort-by="count" onclick="setSort('count')" class="w-full px-3.5 py-2 text-left hover:bg-gray-50 flex items-center gap-2.5 cursor-pointer"><i data-lucide="list-ordered" class="w-4 h-4 text-gray-500"></i><span class="flex-1">Items in folder</span><i data-lucide="check" class="sort-tick w-3.5 h-3.5"></i></button>
+                            <div class="border-t border-gray-100 my-1"></div>
+                            <div class="flex gap-1 px-2 pb-1">
+                                <button data-sort-dir="asc" onclick="setSort(null,'asc')" class="flex-1 px-2 py-1.5 rounded-lg hover:bg-gray-50 flex items-center justify-center gap-1 cursor-pointer"><i data-lucide="arrow-up" class="w-3.5 h-3.5"></i> Ascending</button>
+                                <button data-sort-dir="desc" onclick="setSort(null,'desc')" class="flex-1 px-2 py-1.5 rounded-lg hover:bg-gray-50 flex items-center justify-center gap-1 cursor-pointer"><i data-lucide="arrow-down" class="w-3.5 h-3.5"></i> Descending</button>
+                            </div>
+                        </div>
+                    </div>
+
                     <!-- Grid / Table View Switch (compact on phones, padded on tablet+) -->
                     <div class="flex items-center bg-gray-50 min-[420px]:p-1 rounded-xl border border-gray-200/80 shrink-0">
                         <button onclick="switchViewMode('grid')" id="grid-view-btn" class="p-1.5 bg-white shadow-xs text-blue-600 rounded-lg transition-all cursor-pointer" title="Grid View" aria-label="Grid view">

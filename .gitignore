@@ -24,3 +24,6 @@ desktop.ini
 # Local tooling
 graphify-out/
 .claude/
+
+# Local notes for Claude Code (kept out of git)
+CLAUDE.md

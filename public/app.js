@@ -217,7 +217,11 @@ async function loadDirectory(targetPath) {
         // filesList = data.files;
         // Natural order: f2 before f10, case-insensitive (the disk order put f10 before f2).
         const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
-        filesList = (data.files || []).slice().sort((a, b) => collator.compare(a.name, b.name));
+        // filesList = (data.files || []).slice().sort((a, b) => collator.compare(a.name, b.name));
+        // Sorted by the user's chosen order (name / size / date / type), see sortFilesList().
+        filesList = (data.files || []).slice();
+        sortFilesList();
+        loadFolderSizes(currentPath, requestId);
         selectedFiles.clear();
         filesRenderLimit = FILES_PAGE_SIZE;
         foldersRenderLimit = FILES_PAGE_SIZE;
@@ -253,6 +257,97 @@ async function loadDirectory(targetPath) {
     }
 }
 
+// --- Sorting (kept in this browser) ---
+const SORT_KEY = 'rx_sort';
+let sortState = (() => {
+    try { return Object.assign({ by: 'name', dir: 'asc' }, JSON.parse(localStorage.getItem(SORT_KEY) || '{}')); }
+    catch (e) { return { by: 'name', dir: 'asc' }; }
+})();
+const folderSizes = {}; // full folder path -> bytes (filled by loadFolderSizes)
+function folderSizeOf(name) {
+    const key = (currentPath === '/' ? '' : currentPath) + '/' + name;
+    return folderSizes[key];
+}
+function itemSize(f) {
+    if (!f.isDirectory) return f.size || 0;
+    const s = folderSizeOf(f.name);
+    return s == null ? -1 : s;
+}
+function sortFilesList() {
+    const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
+    const sign = sortState.dir === 'desc' ? -1 : 1;
+    const ext = n => { const i = n.lastIndexOf('.'); return i > 0 ? n.slice(i + 1).toLowerCase() : ''; };
+    const time = d => d ? new Date(d).getTime() : 0;
+    filesList.sort((a, b) => {
+        let c = 0;
+        if (sortState.by === 'size') c = itemSize(a) - itemSize(b);
+        else if (sortState.by === 'date') c = time(a.updatedAt) - time(b.updatedAt);
+        else if (sortState.by === 'created') c = time(a.createdAt) - time(b.createdAt);
+        else if (sortState.by === 'type') c = collator.compare(ext(a.name), ext(b.name));
+        else if (sortState.by === 'count') c = ((a.fileCount || 0) + (a.folderCount || 0)) - ((b.fileCount || 0) + (b.folderCount || 0));
+        if (c === 0 && sortState.by !== 'name') return collator.compare(a.name, b.name);
+        return c * sign || collator.compare(a.name, b.name) * sign;
+    });
+}
+function setSort(by, dir) {
+    if (by) sortState.by = by;
+    if (dir) sortState.dir = dir;
+    localStorage.setItem(SORT_KEY, JSON.stringify(sortState));
+    sortFilesList();
+    filesRenderLimit = FILES_PAGE_SIZE;
+    foldersRenderLimit = FILES_PAGE_SIZE;
+    updateSortMenu();
+    renderDashboard();
+}
+function updateSortMenu() {
+    document.querySelectorAll('[data-sort-by]').forEach(b => {
+        const on = b.getAttribute('data-sort-by') === sortState.by;
+        b.classList.toggle('text-blue-600', on);
+        b.classList.toggle('font-semibold', on);
+        const tick = b.querySelector('.sort-tick'); if (tick) tick.style.visibility = on ? 'visible' : 'hidden';
+    });
+    document.querySelectorAll('[data-sort-dir]').forEach(b => {
+        const on = b.getAttribute('data-sort-dir') === sortState.dir;
+        b.classList.toggle('bg-blue-50', on); b.classList.toggle('text-blue-600', on);
+    });
+    const lbl = document.getElementById('sort-label');
+    const names = { name: 'Name', size: 'Size', date: 'Modified', created: 'Created', type: 'Type', count: 'Items' };
+    if (lbl) lbl.innerText = names[sortState.by] || 'Name';
+}
+document.addEventListener('DOMContentLoaded', updateSortMenu);
+
+// Folder sizes are slow to compute, so they come after the list is on screen.
+async function loadFolderSizes(dirPath, requestId) {
+    const names = filesList.filter(f => f.isDirectory).map(f => f.name);
+    if (!names.length) return;
+    const base = (dirPath === '/' ? '' : dirPath) + '/';
+    try {
+        for (let i = 0; i < names.length; i += 50) {
+            const res = await apiFetch('/api/files/folder-sizes', {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ path: dirPath, names: names.slice(i, i + 50) })
+            });
+            if (!res.ok) return;
+            const data = await res.json();
+            if (requestId !== directoryRequestId) return; // user moved on
+            Object.entries(data.sizes || {}).forEach(([n, b]) => {
+                folderSizes[base + n] = b;
+                document.querySelectorAll('.folder-size[data-folder]').forEach(el => {
+                    if (el.getAttribute('data-folder') === n) el.innerText = formatBytes(b);
+                });
+            });
+        }
+        if (sortState.by === 'size') { sortFilesList(); renderFolders(); }
+    } catch (e) {}
+}
+
+function folderInfoText(folder) {
+    const parts = [];
+    if (folder.fileCount != null) parts.push(`${folder.fileCount} file${folder.fileCount === 1 ? '' : 's'}`);
+    if (folder.folderCount) parts.push(`${folder.folderCount} folder${folder.folderCount === 1 ? '' : 's'}`);
+    return parts.length ? parts.join(', ') : 'Empty';
+}
+
 // Rendering thousands of cards at once froze phones. Render in pages and
 // let the user (or scrolling) reveal more.
 const FILES_PAGE_SIZE = 120;
@@ -261,7 +356,9 @@ let foldersRenderLimit = FILES_PAGE_SIZE;
 
 function appendShowMore(container, shown, total, onMore, asTableRow) {
     if (shown >= total) return;
-    const label = `Show more (${total - shown} remaining)`;
+    // const label = `Show more (${total - shown} remaining)`;
+    // Infinite scroll clicks this automatically; the button stays as a fallback.
+    const label = `Loading more… (${total - shown} remaining)`;
     if (asTableRow) {
         const tr = document.createElement('tr');
         tr.innerHTML = `<td colspan="6" class="py-3 text-center"><button class="show-more-btn px-4 py-2 text-xs font-semibold text-blue-600 bg-blue-50 hover:bg-blue-100 rounded-xl cursor-pointer">${label}</button></td>`;
@@ -277,7 +374,9 @@ function appendShowMore(container, shown, total, onMore, asTableRow) {
 }
 
 // Reveal the next page automatically when the user scrolls near the end.
-(function setupAutoShowMore() {
+// Replaced by the IntersectionObserver below: the scroll check only covered files,
+// not folders, and needed a scroll event after the last page rendered.
+/* (function setupAutoShowMore() {
     const scroller = document.getElementById('main-scroll');
     if (!scroller) return;
     scroller.addEventListener('scroll', () => {
@@ -285,6 +384,35 @@ function appendShowMore(container, shown, total, onMore, asTableRow) {
         const btn = document.querySelector('#files-grid-view .show-more-btn, #files-table-body .show-more-btn');
         if (btn && btn.offsetParent !== null) btn.click();
     }, { passive: true });
+})(); */
+(function setupInfiniteScroll() {
+    const scroller = document.getElementById('main-scroll');
+    if (!scroller || !('IntersectionObserver' in window)) return;
+    const io = new IntersectionObserver(entries => {
+        entries.forEach(e => {
+            if (!e.isIntersecting || e.target.offsetParent === null) return;
+            io.unobserve(e.target);
+            setTimeout(() => e.target.click(), 0);
+        });
+    }, { root: scroller, rootMargin: '0px 0px 600px 0px' });
+    // A fast scroll/fling can jump right past a button without it ever
+    // "intersecting" (e.g. the folders' button above the files), so also load
+    // any button that is already above the bottom edge of the view.
+    let pending = false;
+    scroller.addEventListener('scroll', () => {
+        if (pending) return;
+        pending = true;
+        requestAnimationFrame(() => {
+            pending = false;
+            const limit = scroller.getBoundingClientRect().bottom + 600;
+            const btn = [...document.querySelectorAll('.show-more-btn')].find(b => b.offsetParent !== null && b.getBoundingClientRect().top < limit);
+            if (btn) btn.click();
+        });
+    }, { passive: true });
+    // Watch every "more" button as soon as it is added (folders, grid and table).
+    new MutationObserver(() => {
+        document.querySelectorAll('.show-more-btn:not([data-io])').forEach(b => { b.setAttribute('data-io', '1'); io.observe(b); });
+    }).observe(document.body, { childList: true, subtree: true });
 })();
 
 // Breadcrumbs
@@ -708,7 +836,8 @@ function renderFolders() {
                     </div>
                     <div class="truncate">
                         <h3 class="font-semibold text-sm text-gray-900 group-hover:text-blue-600 transition-colors truncate" title="${escHtml(folder.name)}">${escHtml(folder.name)}</h3>
-                        <p class="text-xs text-gray-400">${rxDate(folder.updatedAt)}</p>
+                        <!-- <p class="text-xs text-gray-400">${rxDate(folder.updatedAt)}</p> -->
+                        <p class="text-xs text-gray-400 truncate">${folderInfoText(folder)} · <span class="folder-size" data-folder="${escHtml(folder.name)}">${folderSizeOf(folder.name) != null ? formatBytes(folderSizeOf(folder.name)) : '…'}</span></p>
                     </div>
                 </div>
                 <div class="flex items-center gap-1 shrink-0 relative" onclick="event.stopPropagation()">
@@ -740,6 +869,14 @@ function renderFolders() {
                         </button>
                     </div>
                 </div>
+            </div>
+            <!-- Hover info -->
+            <div class="folder-hover-info pointer-events-none absolute left-3 right-3 top-full mt-1 z-40 hidden md:block opacity-0 group-hover:opacity-100 transition-opacity delay-300 bg-gray-900 text-white text-[11px] rounded-xl shadow-xl p-3 space-y-1">
+                <div class="font-semibold truncate">${escHtml(folder.name)}</div>
+                <div class="flex justify-between gap-2"><span class="text-gray-400">Contains</span><span>${folderInfoText(folder)}</span></div>
+                <div class="flex justify-between gap-2"><span class="text-gray-400">Size</span><span class="folder-size" data-folder="${escHtml(folder.name)}">${folderSizeOf(folder.name) != null ? formatBytes(folderSizeOf(folder.name)) : 'Calculating…'}</span></div>
+                <div class="flex justify-between gap-2"><span class="text-gray-400">Modified</span><span>${rxDate(folder.updatedAt)}</span></div>
+                ${folder.createdAt ? `<div class="flex justify-between gap-2"><span class="text-gray-400">Created</span><span>${rxDate(folder.createdAt)}</span></div>` : ''}
             </div>
         `;
         foldersGrid.appendChild(el);
